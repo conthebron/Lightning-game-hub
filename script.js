@@ -423,4 +423,47 @@ function launchSnake(title) {
     if (head.x < 0 || head.x >= 400 || head.y < 0 || head.y >= 400 || snake.some(s => s.x === head.x && s.y === head.y)) {
       clearInterval(loop); alert('Game Over! Score: ' + score); return;
     }
-    snake.unshift
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += 10; document.getElementById('score').textContent = score;
+      food = {x: Math.floor(Math.random() * 20) * 20, y: Math.floor(Math.random() * 20) * 20};
+    } else { snake.pop(); }
+    ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 400, 400);
+    ctx.fillStyle = '#f43f5e'; ctx.fillRect(food.x, food.y, 18, 18);
+    ctx.fillStyle = '#38bdf8'; snake.forEach(s => ctx.fillRect(s.x, s.y, 18, 18));
+  }, 110);
+}
+
+function launchTTT(title) {
+  let turn = 'X', board = Array(9).fill('');
+  stage.innerHTML = renderStageHeader(title) + `<p id="ttt-msg">Turn: X</p><div class="ttt-board" id="board"></div><button onclick="launchTTT('${title}')">Reset</button>`;
+  const bEl = document.getElementById('board');
+  board.forEach((_, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'ttt-cell';
+    cell.onclick = () => {
+      if (board[i]) return;
+      board[i] = turn; cell.textContent = turn;
+      turn = turn === 'X' ? 'O' : 'X';
+      document.getElementById('ttt-msg').textContent = 'Turn: ' + turn;
+    };
+    bEl.appendChild(cell);
+  });
+}
+
+function launchClicker(title) {
+  let clicks = 0, time = 10, started = false;
+  stage.innerHTML = renderStageHeader(title) + `<p>Time: <span id="t">10</span>s | Clicks: <span id="clk">0</span></p><button id="tap" style="padding: 2rem 3rem; font-size: 1.25rem;">CLICK ME!</button>`;
+  document.getElementById('tap').onclick = () => {
+    if (!started) {
+      started = true;
+      loop = setInterval(() => {
+        time--; document.getElementById('t').textContent = time;
+        if (time <= 0) { clearInterval(loop); document.getElementById('tap').disabled = true; alert('Time up! Total clicks: ' + clicks); }
+      }, 1000);
+    }
+    if (time > 0) { clicks++; document.getElementById('clk').textContent = clicks; }
+  };
+}
+
+window.onload = loadCloudData;
