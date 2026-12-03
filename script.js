@@ -31,7 +31,8 @@ const defaultData = {
 };
 
 window.appState = defaultData;
-window.currentUser = null;
+window.currentUser = localStorage.getItem('arcade_user_role') || null;
+window.editorPanelVisible = true;
 window.activeCategory = 'All';
 let loop;
 let uploadedGameContent = null;
@@ -71,7 +72,7 @@ window.saveCloudState = async function() {
 window.toggleGameFullscreen = function() {
   const iframe = document.querySelector('.game-frame');
   if (!iframe) return;
-
+  
   if (!document.fullscreenElement) {
     iframe.requestFullscreen().catch(err => {
       alert("Error attempting to enable fullscreen: " + err.message);
@@ -104,6 +105,9 @@ window.attemptLogin = function() {
     return;
   }
 
+  localStorage.setItem('arcade_user_role', window.currentUser);
+  window.editorPanelVisible = true;
+
   document.getElementById('login-email').value = '';
   document.getElementById('login-pass').value = '';
   window.closeLogin();
@@ -112,6 +116,12 @@ window.attemptLogin = function() {
 
 window.logout = function() {
   window.currentUser = null;
+  localStorage.removeItem('arcade_user_role');
+  renderAll();
+};
+
+window.toggleEditorView = function() {
+  window.editorPanelVisible = !window.editorPanelVisible;
   renderAll();
 };
 
@@ -276,16 +286,25 @@ window.removeEditor = async function(index) {
 window.renderAll = function() {
   const panel = document.getElementById('editor-panel');
   const authBtn = document.getElementById('auth-btn');
+  const toggleBtn = document.getElementById('toggle-editor-btn');
   const roleBadge = document.getElementById('role-badge');
   const adminBox = document.getElementById('admin-access-box');
 
   if (window.currentUser) {
-    panel.style.display = 'block';
     authBtn.style.display = 'none';
-    roleBadge.textContent = window.currentUser === 'admin' ? '👑 Owner Mode' : '✏️ Editor Mode';
-    adminBox.style.display = window.currentUser === 'admin' ? 'block' : 'none';
+    toggleBtn.style.display = 'inline-block';
+    toggleBtn.textContent = window.editorPanelVisible ? '👁️ Player View' : '🛠️ Show Editor';
+    roleBadge.textContent = window.currentUser === 'admin' ? '👑 Owner' : '✏️ Editor';
+
+    if (window.editorPanelVisible) {
+      panel.style.display = 'block';
+      adminBox.style.display = window.currentUser === 'admin' ? 'block' : 'none';
+    } else {
+      panel.style.display = 'none';
+    }
   } else {
     panel.style.display = 'none';
+    toggleBtn.style.display = 'none';
     authBtn.style.display = 'inline-block';
     roleBadge.textContent = '';
   }
@@ -330,7 +349,7 @@ window.renderAll = function() {
       card.className = 'card';
       card.onclick = () => launchGame(game);
       card.innerHTML = `
-        ${window.currentUser ? `
+        ${(window.currentUser && window.editorPanelVisible) ? `
           <div class="card-actions">
             <button class="action-btn edit" onclick="editGame('${game.id}', event)" title="Edit Game">✎</button>
             <button class="action-btn del" onclick="deleteGame('${game.id}', event)" title="Delete Game">✕</button>
@@ -366,7 +385,7 @@ function renderStageHeader(title) {
 function launchGame(game) {
   resetStage();
   if (!stage) return;
-
+  
   if (game.type === 'inline-code') {
     stage.innerHTML = renderStageHeader(game.title);
     const iframe = document.createElement('iframe');
@@ -404,47 +423,4 @@ function launchSnake(title) {
     if (head.x < 0 || head.x >= 400 || head.y < 0 || head.y >= 400 || snake.some(s => s.x === head.x && s.y === head.y)) {
       clearInterval(loop); alert('Game Over! Score: ' + score); return;
     }
-    snake.unshift(head);
-    if (head.x === food.x && head.y === food.y) {
-      score += 10; document.getElementById('score').textContent = score;
-      food = {x: Math.floor(Math.random() * 20) * 20, y: Math.floor(Math.random() * 20) * 20};
-    } else { snake.pop(); }
-    ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 400, 400);
-    ctx.fillStyle = '#f43f5e'; ctx.fillRect(food.x, food.y, 18, 18);
-    ctx.fillStyle = '#38bdf8'; snake.forEach(s => ctx.fillRect(s.x, s.y, 18, 18));
-  }, 110);
-}
-
-function launchTTT(title) {
-  let turn = 'X', board = Array(9).fill('');
-  stage.innerHTML = renderStageHeader(title) + `<p id="ttt-msg">Turn: X</p><div class="ttt-board" id="board"></div><button onclick="launchTTT('${title}')">Reset</button>`;
-  const bEl = document.getElementById('board');
-  board.forEach((_, i) => {
-    const cell = document.createElement('div');
-    cell.className = 'ttt-cell';
-    cell.onclick = () => {
-      if (board[i]) return;
-      board[i] = turn; cell.textContent = turn;
-      turn = turn === 'X' ? 'O' : 'X';
-      document.getElementById('ttt-msg').textContent = 'Turn: ' + turn;
-    };
-    bEl.appendChild(cell);
-  });
-}
-
-function launchClicker(title) {
-  let clicks = 0, time = 10, started = false;
-  stage.innerHTML = renderStageHeader(title) + `<p>Time: <span id="t">10</span>s | Clicks: <span id="clk">0</span></p><button id="tap" style="padding: 2rem 3rem; font-size: 1.25rem;">CLICK ME!</button>`;
-  document.getElementById('tap').onclick = () => {
-    if (!started) {
-      started = true;
-      loop = setInterval(() => {
-        time--; document.getElementById('t').textContent = time;
-        if (time <= 0) { clearInterval(loop); document.getElementById('tap').disabled = true; alert('Time up! Total clicks: ' + clicks); }
-      }, 1000);
-    }
-    if (time > 0) { clicks++; document.getElementById('clk').textContent = clicks; }
-  };
-}
-
-window.onload = loadCloudData;
+    snake.unshift
