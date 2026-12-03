@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcade Hub</title>
+  <!-- Link to your separate CSS stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>⚡ Lightning Hub</h1>
+    <div class="header-actions">
+      <span id="role-badge" style="font-size: 0.8rem; color: #94a3b8;"></span>
+      <button id="auth-btn" class="secondary" onclick="openLogin()">Editor Login</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="editor-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <h2 style="margin:0;" id="editor-panel-title">🛠️ Editor Mode (Live Cloud Sync)</h2>
+        <button class="secondary" onclick="logout()">Sign Out</button>
+      </div>
+      <p style="font-size:0.85rem; color:#94a3b8;">Add, edit, or delete games directly in the cloud database instantly for everyone!</p>
+
+      <div class="editor-grid">
+        <div class="editor-box">
+          <h3 id="form-heading">➕ Add New Game</h3>
+          <input id="g-title" placeholder="Game Title (e.g., Tetris)" />
+          <input id="g-desc" placeholder="Short description" />
+          <select id="g-cat"></select>
+
+          <div id="drop-zone" class="drop-zone" ondragover="event.preventDefault(); this.classList.add('dragover');" ondragleave="this.classList.remove('dragover')" ondrop="handleFileDrop(event)" onclick="document.getElementById('file-input').click()">
+            📁 Drop `.html` game file here or click to browse
+          </div>
+          <input type="file" id="file-input" style="display:none" accept=".html,.htm" onchange="handleFileSelect(event)" />
+          <p id="file-status" style="font-size:0.75rem; color:#38bdf8; margin:0 0 0.75rem;"></p>
+
+          <textarea id="g-code" placeholder="...or paste raw HTML/JS game code here"></textarea>
+          <input id="g-url" placeholder="...or enter external game URL/embed link" />
+
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="submit-game-btn" onclick="addGame()" style="flex: 1;">Add Game to Cloud</button>
+            <button id="cancel-edit-btn" class="secondary" onclick="cancelEdit()" style="display:none;">Cancel</button>
+          </div>
+        </div>
+
+        <div class="editor-box">
+          <h3>📁 Add Category</h3>
+          <input id="c-name" placeholder="New Category Name" />
+          <button onclick="addCategory()" style="width:100%;">Create Category</button>
+          <div id="cat-list" style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.4rem;"></div>
+        </div>
+
+        <div class="editor-box" id="admin-access-box" style="display:none;">
+          <h3>🔐 Manage Editor Access (Owner)</h3>
+          <input id="u-email" type="email" placeholder="Editor Email" />
+          <input id="u-pass" type="text" placeholder="Editor Passcode" />
+          <button onclick="addEditor()" style="width:100%;">Grant Access</button>
+          <ul class="user-list" id="editor-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs" id="category-tabs"></div>
+    <div class="grid" id="game-grid"></div>
+    <div id="stage"></div>
+  </main>
+
+  <div class="modal-bg" id="login-modal">
+    <div class="modal">
+      <h3 style="margin-top:0;">Editor Sign In</h3>
+      <input id="login-email" type="email" placeholder="Email" />
+      <input id="login-pass" type="password" placeholder="Passcode" />
+      <div style="display:flex; gap:0.5rem;">
+        <button onclick="attemptLogin()" style="flex:1;">Unlock</button>
+        <button class="secondary" onclick="closeLogin()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Link to your separate JavaScript file as a module -->
+  <script type="module" src="script.js"></script>
+</body>
+</html>
