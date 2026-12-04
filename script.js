@@ -24,9 +24,9 @@ const defaultData = {
   editors: [],
   categories: ["All", "Arcade", "Strategy"],
   games: [
-    { id: "builtin-snake", title: "🐍 Neon Snake", desc: "Use Arrow Keys to eat food and grow.", category: "Arcade", type: "builtin", fn: "snake" },
-    { id: "builtin-ttt", title: "❌⭕ Tic-Tac-Toe", desc: "Classic 2-player grid strategy.", category: "Strategy", type: "builtin", fn: "ttt" },
-    { id: "builtin-clicker", title: "⏱️ Speed Clicker", desc: "How many clicks can you get in 10s?", category: "Arcade", type: "builtin", fn: "clicker" }
+    { id: "builtin-snake", title: "Neon Snake", thumb: "", desc: "Use Arrow Keys to eat food and grow.", category: "Arcade", type: "builtin", fn: "snake" },
+    { id: "builtin-ttt", title: "Tic-Tac-Toe", thumb: "", desc: "Classic 2-player grid strategy.", category: "Strategy", type: "builtin", fn: "ttt" },
+    { id: "builtin-clicker", title: "Speed Clicker", thumb: "", desc: "How many clicks can you get in 10s?", category: "Arcade", type: "builtin", fn: "clicker" }
   ]
 };
 
@@ -34,6 +34,7 @@ window.appState = defaultData;
 window.currentUser = localStorage.getItem('arcade_user_role') || null;
 window.editorPanelVisible = true;
 window.activeCategory = 'All';
+window.sectionExpanded = true;
 let loop;
 let uploadedGameContent = null;
 let editingGameId = null;
@@ -69,18 +70,30 @@ window.saveCloudState = async function() {
   renderAll();
 };
 
+window.setCategory = function(cat) {
+  window.activeCategory = cat;
+  renderAll();
+};
+
+window.toggleSection = function() {
+  window.sectionExpanded = !window.sectionExpanded;
+  const grid = document.getElementById('game-grid');
+  const arrow = document.getElementById('section-arrow');
+  if (grid && arrow) {
+    grid.style.display = window.sectionExpanded ? 'grid' : 'none';
+    arrow.textContent = window.sectionExpanded ? '▾' : '▸';
+  }
+};
+
 window.toggleGameFullscreen = function() {
   const iframe = document.querySelector('.game-frame');
   if (!iframe) return;
-  
   if (!document.fullscreenElement) {
     iframe.requestFullscreen().catch(err => {
       alert("Error attempting to enable fullscreen: " + err.message);
     });
-  } else {
-    if (document.exitFullscreen) {
-      document.exitFullscreen();
-    }
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen();
   }
 };
 
@@ -107,7 +120,6 @@ window.attemptLogin = function() {
 
   localStorage.setItem('arcade_user_role', window.currentUser);
   window.editorPanelVisible = true;
-
   document.getElementById('login-email').value = '';
   document.getElementById('login-pass').value = '';
   window.closeLogin();
@@ -174,6 +186,7 @@ window.editGame = function(id, e) {
   if (!game) return;
 
   document.getElementById('g-title').value = game.title;
+  document.getElementById('g-thumb').value = game.thumb || '';
   document.getElementById('g-desc').value = game.desc || '';
   document.getElementById('g-cat').value = game.category || 'Arcade';
 
@@ -195,6 +208,7 @@ window.editGame = function(id, e) {
 window.cancelEdit = function() {
   editingGameId = null;
   document.getElementById('g-title').value = '';
+  document.getElementById('g-thumb').value = '';
   document.getElementById('g-desc').value = '';
   document.getElementById('g-code').value = '';
   document.getElementById('g-url').value = '';
@@ -206,6 +220,7 @@ window.cancelEdit = function() {
 
 window.addGame = async function() {
   const title = document.getElementById('g-title').value.trim();
+  const thumb = document.getElementById('g-thumb').value.trim();
   const desc = document.getElementById('g-desc').value.trim() || 'Custom game.';
   const category = document.getElementById('g-cat').value;
   const pastedCode = document.getElementById('g-code').value.trim();
@@ -238,16 +253,17 @@ window.addGame = async function() {
     if (index !== -1) {
       window.appState.games[index] = {
         ...window.appState.games[index],
-        title, desc, category, type, data: gamePayload
+        title, thumb, desc, category, type, data: gamePayload
       };
     }
     window.cancelEdit();
   } else {
     window.appState.games.push({
       id: 'game-' + Date.now(),
-      title, desc, category, type, data: gamePayload
+      title, thumb, desc, category, type, data: gamePayload
     });
     document.getElementById('g-title').value = '';
+    document.getElementById('g-thumb').value = '';
     document.getElementById('g-desc').value = '';
     document.getElementById('g-url').value = '';
     document.getElementById('g-code').value = '';
@@ -309,6 +325,7 @@ window.renderAll = function() {
     roleBadge.textContent = '';
   }
 
+  // Populate Editor Category Select & Tag List
   const catSelect = document.getElementById('g-cat');
   const catList = document.getElementById('cat-list');
   if (catSelect && catList) {
@@ -320,6 +337,20 @@ window.renderAll = function() {
     });
   }
 
+  // Populate Top Nav Category Filter Dropdown
+  const navCatFilter = document.getElementById('cat-filter');
+  if (navCatFilter) {
+    navCatFilter.innerHTML = '';
+    window.appState.categories.forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat === 'All' ? 'All Tags' : cat;
+      if (window.activeCategory === cat) opt.selected = true;
+      navCatFilter.appendChild(opt);
+    });
+  }
+
+  // Populate Editor List
   const edList = document.getElementById('editor-list');
   if (edList) {
     edList.innerHTML = '';
@@ -328,26 +359,44 @@ window.renderAll = function() {
     });
   }
 
-  const tabsEl = document.getElementById('category-tabs');
-  if (tabsEl) {
-    tabsEl.innerHTML = '';
-    window.appState.categories.forEach(cat => {
-      const btn = document.createElement('button');
-      btn.className = 'tab' + (window.activeCategory === cat ? ' active' : '');
-      btn.textContent = cat;
-      btn.onclick = () => { window.activeCategory = cat; window.renderAll(); };
-      tabsEl.appendChild(btn);
-    });
+  // Filter & Sort Games
+  const searchQuery = (document.getElementById('search-input')?.value || '').toLowerCase();
+  const sortMode = document.getElementById('sort-select')?.value || 'default';
+
+  let filtered = window.appState.games.filter(g => {
+    const matchesCat = window.activeCategory === 'All' || g.category === window.activeCategory;
+    const matchesSearch = g.title.toLowerCase().includes(searchQuery) || (g.desc && g.desc.toLowerCase().includes(searchQuery));
+    return matchesCat && matchesSearch;
+  });
+
+  if (sortMode === 'az') {
+    filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title));
+  } else if (sortMode === 'za') {
+    filtered = [...filtered].sort((a, b) => b.title.localeCompare(a.title));
   }
 
+  // Update Collapsible Section Header Count
+  const secTitle = document.getElementById('section-title');
+  if (secTitle) {
+    const label = window.activeCategory === 'All' ? 'All Games' : window.activeCategory;
+    secTitle.textContent = `${label} (${filtered.length})`;
+  }
+
+  // Render Square Thumbnail Cards
   const grid = document.getElementById('game-grid');
   if (grid) {
     grid.innerHTML = '';
-    const filtered = window.activeCategory === 'All' ? window.appState.games : window.appState.games.filter(g => g.category === window.activeCategory);
     filtered.forEach(game => {
       const card = document.createElement('div');
       card.className = 'card';
+      card.title = game.desc || game.title;
       card.onclick = () => launchGame(game);
+
+      const initials = game.title.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2) || '🎮';
+      const thumbHTML = game.thumb
+        ? `<img src="${game.thumb}" alt="${game.title}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" /><div class="card-thumb-fallback" style="display:none;">${initials}</div>`
+        : `<div class="card-thumb-fallback">${initials}</div>`;
+
       card.innerHTML = `
         ${(window.currentUser && window.editorPanelVisible) ? `
           <div class="card-actions">
@@ -355,9 +404,12 @@ window.renderAll = function() {
             <button class="action-btn del" onclick="deleteGame('${game.id}', event)" title="Delete Game">✕</button>
           </div>
         ` : ''}
-        <span class="badge">${game.category || 'Arcade'}</span>
-        <h3>${game.title}</h3>
-        <p>${game.desc}</p>
+        <div class="card-thumb">
+          ${thumbHTML}
+        </div>
+        <div class="card-footer">
+          <h3>${game.title}</h3>
+        </div>
       `;
       grid.appendChild(card);
     });
@@ -365,8 +417,20 @@ window.renderAll = function() {
 };
 
 const stage = document.getElementById('stage');
+window.closeStage = function() {
+  clearInterval(loop);
+  if (stage) {
+    stage.style.display = 'none';
+    stage.innerHTML = '';
+  }
+  const browse = document.getElementById('browse-container');
+  if (browse) browse.style.display = 'block';
+};
+
 function resetStage() {
   clearInterval(loop);
+  const browse = document.getElementById('browse-container');
+  if (browse) browse.style.display = 'none';
   if (stage) {
     stage.style.display = 'block';
     stage.innerHTML = '';
@@ -376,8 +440,9 @@ function resetStage() {
 function renderStageHeader(title) {
   return `
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-      <h2 style="margin: 0;">${title}</h2>
-      <button onclick="toggleGameFullscreen()" style="background: #3b82f6; color: white;">⛶ Fullscreen Game</button>
+      <button class="secondary" onclick="closeStage()">← Back to Games</button>
+      <h2 style="margin: 0; font-size: 1.15rem;">${title}</h2>
+      <button onclick="toggleGameFullscreen()" style="background: #3b82f6; color: white;">⛶ Fullscreen</button>
     </div>
   `;
 }
@@ -407,7 +472,7 @@ function launchGame(game) {
   if (game.fn === 'clicker') launchClicker(game.title);
 }
 
-function launchSnake(title) {
+window.launchSnake = function(title) {
   stage.innerHTML = renderStageHeader(title) + `<p>Score: <span id="score">0</span></p><canvas id="c" width="400" height="400"></canvas><br><button onclick="launchSnake('${title}')">Restart</button>`;
   const ctx = document.getElementById('c').getContext('2d');
   let snake = [{x: 200, y: 200}], dir = {x: 20, y: 0}, food = {x: 100, y: 100}, score = 0;
@@ -432,9 +497,9 @@ function launchSnake(title) {
     ctx.fillStyle = '#f43f5e'; ctx.fillRect(food.x, food.y, 18, 18);
     ctx.fillStyle = '#38bdf8'; snake.forEach(s => ctx.fillRect(s.x, s.y, 18, 18));
   }, 110);
-}
+};
 
-function launchTTT(title) {
+window.launchTTT = function(title) {
   let turn = 'X', board = Array(9).fill('');
   stage.innerHTML = renderStageHeader(title) + `<p id="ttt-msg">Turn: X</p><div class="ttt-board" id="board"></div><button onclick="launchTTT('${title}')">Reset</button>`;
   const bEl = document.getElementById('board');
@@ -449,9 +514,9 @@ function launchTTT(title) {
     };
     bEl.appendChild(cell);
   });
-}
+};
 
-function launchClicker(title) {
+window.launchClicker = function(title) {
   let clicks = 0, time = 10, started = false;
   stage.innerHTML = renderStageHeader(title) + `<p>Time: <span id="t">10</span>s | Clicks: <span id="clk">0</span></p><button id="tap" style="padding: 2rem 3rem; font-size: 1.25rem;">CLICK ME!</button>`;
   document.getElementById('tap').onclick = () => {
@@ -464,6 +529,6 @@ function launchClicker(title) {
     }
     if (time > 0) { clicks++; document.getElementById('clk').textContent = clicks; }
   };
-}
+};
 
 window.onload = loadCloudData;
