@@ -3,16 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lightning Hub</title>
-  <!-- Link to your separate CSS stylesheet -->
+  <title>Arcade Hub</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
-    <h1>⚡ Lightning Hub</h1>
-    <div class="header-actions">
-      <span id="role-badge" style="font-size: 0.8rem; color: #94a3b8;"></span>
-      <button id="toggle-editor-btn" class="secondary" style="display:none;" onclick="toggleEditorView()">Hide Editor</button>
+    <div class="nav-left" onclick="closeStage()">
+      <h1>⚡ ARCADE HUB</h1>
+    </div>
+
+    <div class="nav-center">
+      <input type="text" id="search-input" placeholder="Search games..." oninput="renderAll()" />
+      <select id="sort-select" onchange="renderAll()">
+        <option value="default">Default</option>
+        <option value="az">Name (A-Z)</option>
+        <option value="za">Name (Z-A)</option>
+      </select>
+      <select id="cat-filter" onchange="setCategory(this.value)"></select>
+    </div>
+
+    <div class="nav-right">
+      <span id="role-badge"></span>
+      <button id="toggle-editor-btn" class="secondary" style="display:none;" onclick="toggleEditorView()">👁️ Player View</button>
       <button id="auth-btn" class="secondary" onclick="openLogin()">Editor Login</button>
     </div>
   </header>
@@ -20,7 +32,7 @@
   <main>
     <div id="editor-panel">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-        <h2 style="margin:0;" id="editor-panel-title">🛠️ Editor Mode (Live Cloud Sync)</h2>
+        <h2 style="margin:0;">🛠️ Editor Mode (Live Cloud Sync)</h2>
         <button class="secondary" onclick="logout()">Sign Out</button>
       </div>
       <p style="font-size:0.85rem; color:#94a3b8;">Add, edit, or delete games directly in the cloud database instantly for everyone!</p>
@@ -29,9 +41,10 @@
         <div class="editor-box">
           <h3 id="form-heading">➕ Add New Game</h3>
           <input id="g-title" placeholder="Game Title (e.g., Tetris)" />
+          <input id="g-thumb" placeholder="Cover Image URL (optional - auto-generates if blank)" />
           <input id="g-desc" placeholder="Short description" />
           <select id="g-cat"></select>
-
+          
           <div id="drop-zone" class="drop-zone" ondragover="event.preventDefault(); this.classList.add('dragover');" ondragleave="this.classList.remove('dragover')" ondrop="handleFileDrop(event)" onclick="document.getElementById('file-input').click()">
             📁 Drop `.html` game file here or click to browse
           </div>
@@ -64,9 +77,15 @@
       </div>
     </div>
 
-    <div class="tabs" id="category-tabs"></div>
-    <div class="grid" id="game-grid"></div>
     <div id="stage"></div>
+
+    <div id="browse-container">
+      <div class="section-header" onclick="toggleSection()">
+        <span id="section-arrow">▾</span>
+        <span id="section-title">All Games (0)</span>
+      </div>
+      <div class="grid" id="game-grid"></div>
+    </div>
   </main>
 
   <div class="modal-bg" id="login-modal">
@@ -81,7 +100,6 @@
     </div>
   </div>
 
-  <!-- Link to your separate JavaScript file as a module -->
   <script type="module" src="script.js"></script>
 </body>
 </html>
