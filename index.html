@@ -19,7 +19,6 @@
         <option value="az">Name (A-Z)</option>
         <option value="za">Name (Z-A)</option>
       </select>
-      <select id="cat-filter" onchange="setCategory(this.value)"></select>
     </div>
 
     <div class="nav-right">
@@ -80,6 +79,9 @@
     <div id="stage"></div>
 
     <div id="browse-container">
+      <!-- Category Tabs Row -->
+      <div class="tabs" id="category-tabs"></div>
+
       <div class="section-header" onclick="toggleSection()">
         <span id="section-arrow">▾</span>
         <span id="section-title">All Games (0)</span>
