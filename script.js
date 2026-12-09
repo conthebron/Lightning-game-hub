@@ -35,9 +35,33 @@ window.currentUser = localStorage.getItem('arcade_user_role') || null;
 window.editorPanelVisible = true;
 window.activeCategory = 'All';
 window.sectionExpanded = true;
+let isGameActive = false;
 let loop;
 let uploadedGameContent = null;
 let editingGameId = null;
+
+// Warn user before closing tab or refreshing while a game is active
+window.addEventListener('beforeunload', (e) => {
+  if (isGameActive) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+// Prevent common in-page shortcuts (like Ctrl+S, Ctrl+P, Space scrolling) while playing
+window.addEventListener('keydown', (e) => {
+  if (!isGameActive) return;
+  if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'f', 'g', 'u'].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+  }
+});
+
+// Release keyboard lock when exiting fullscreen
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && navigator.keyboard && navigator.keyboard.unlock) {
+    navigator.keyboard.unlock();
+  }
+});
 
 async function loadCloudData() {
   if (!db) {
@@ -85,13 +109,19 @@ window.toggleSection = function() {
   }
 };
 
-window.toggleGameFullscreen = function() {
-  const iframe = document.querySelector('.game-frame');
+window.toggleGameFullscreen = async function() {
+  const iframe = document.querySelector('.game-frame') || document.getElementById('stage');
   if (!iframe) return;
   if (!document.fullscreenElement) {
-    iframe.requestFullscreen().catch(err => {
-      alert("Error attempting to enable fullscreen: " + err.message);
-    });
+    try {
+      await iframe.requestFullscreen();
+      // Lock browser shortcuts (like Ctrl+W) while in fullscreen on supported browsers
+      if (navigator.keyboard && navigator.keyboard.lock) {
+        await navigator.keyboard.lock(['KeyW', 'KeyT', 'KeyN', 'Tab']);
+      }
+    } catch (err) {
+      console.warn("Fullscreen/Keyboard lock notice:", err.message);
+    }
   } else if (document.exitFullscreen) {
     document.exitFullscreen();
   }
@@ -325,7 +355,6 @@ window.renderAll = function() {
     roleBadge.textContent = '';
   }
 
-  // Populate Editor Category Select & Tag List
   const catSelect = document.getElementById('g-cat');
   const catList = document.getElementById('cat-list');
   if (catSelect && catList) {
@@ -337,20 +366,18 @@ window.renderAll = function() {
     });
   }
 
-  // Populate Top Nav Category Filter Dropdown
-  const navCatFilter = document.getElementById('cat-filter');
-  if (navCatFilter) {
-    navCatFilter.innerHTML = '';
+  const tabsEl = document.getElementById('category-tabs');
+  if (tabsEl) {
+    tabsEl.innerHTML = '';
     window.appState.categories.forEach(cat => {
-      const opt = document.createElement('option');
-      opt.value = cat;
-      opt.textContent = cat === 'All' ? 'All Tags' : cat;
-      if (window.activeCategory === cat) opt.selected = true;
-      navCatFilter.appendChild(opt);
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (window.activeCategory === cat ? ' active' : '');
+      btn.textContent = cat;
+      btn.onclick = () => { window.activeCategory = cat; window.renderAll(); };
+      tabsEl.appendChild(btn);
     });
   }
 
-  // Populate Editor List
   const edList = document.getElementById('editor-list');
   if (edList) {
     edList.innerHTML = '';
@@ -359,7 +386,6 @@ window.renderAll = function() {
     });
   }
 
-  // Filter & Sort Games
   const searchQuery = (document.getElementById('search-input')?.value || '').toLowerCase();
   const sortMode = document.getElementById('sort-select')?.value || 'default';
 
@@ -375,14 +401,12 @@ window.renderAll = function() {
     filtered = [...filtered].sort((a, b) => b.title.localeCompare(a.title));
   }
 
-  // Update Collapsible Section Header Count
   const secTitle = document.getElementById('section-title');
   if (secTitle) {
     const label = window.activeCategory === 'All' ? 'All Games' : window.activeCategory;
     secTitle.textContent = `${label} (${filtered.length})`;
   }
 
-  // Render Square Thumbnail Cards
   const grid = document.getElementById('game-grid');
   if (grid) {
     grid.innerHTML = '';
@@ -419,6 +443,10 @@ window.renderAll = function() {
 const stage = document.getElementById('stage');
 window.closeStage = function() {
   clearInterval(loop);
+  isGameActive = false;
+  if (navigator.keyboard && navigator.keyboard.unlock) {
+    navigator.keyboard.unlock();
+  }
   if (stage) {
     stage.style.display = 'none';
     stage.innerHTML = '';
@@ -429,6 +457,7 @@ window.closeStage = function() {
 
 function resetStage() {
   clearInterval(loop);
+  isGameActive = true;
   const browse = document.getElementById('browse-container');
   if (browse) browse.style.display = 'none';
   if (stage) {
@@ -442,7 +471,7 @@ function renderStageHeader(title) {
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
       <button class="secondary" onclick="closeStage()">← Back to Games</button>
       <h2 style="margin: 0; font-size: 1.15rem;">${title}</h2>
-      <button onclick="toggleGameFullscreen()" style="background: #3b82f6; color: white;">⛶ Fullscreen</button>
+      <button onclick="toggleGameFullscreen()" style="background: #3b82f6; color: white;">⛶ Fullscreen (Locks Shortcuts)</button>
     </div>
   `;
 }
@@ -473,7 +502,8 @@ function launchGame(game) {
 }
 
 window.launchSnake = function(title) {
-  stage.innerHTML = renderStageHeader(title) + `<p>Score: <span id="score">0</span></p><canvas id="c" width="400" height="400"></canvas><br><button onclick="launchSnake('${title}')">Restart</button>`;
+  let highScore = Number(localStorage.getItem('snake_high_score')) || 0;
+  stage.innerHTML = renderStageHeader(title) + `<p>Score: <span id="score">0</span> | Best: <span id="best-score">${highScore}</span></p><canvas id="c" width="400" height="400"></canvas><br><button onclick="launchSnake('${title}')">Restart</button>`;
   const ctx = document.getElementById('c').getContext('2d');
   let snake = [{x: 200, y: 200}], dir = {x: 20, y: 0}, food = {x: 100, y: 100}, score = 0;
   document.onkeydown = e => {
@@ -486,11 +516,19 @@ window.launchSnake = function(title) {
   loop = setInterval(() => {
     const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
     if (head.x < 0 || head.x >= 400 || head.y < 0 || head.y >= 400 || snake.some(s => s.x === head.x && s.y === head.y)) {
-      clearInterval(loop); alert('Game Over! Score: ' + score); return;
+      clearInterval(loop);
+      alert('Game Over! Score: ' + score);
+      return;
     }
     snake.unshift(head);
     if (head.x === food.x && head.y === food.y) {
-      score += 10; document.getElementById('score').textContent = score;
+      score += 10;
+      document.getElementById('score').textContent = score;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('snake_high_score', highScore);
+        document.getElementById('best-score').textContent = highScore;
+      }
       food = {x: Math.floor(Math.random() * 20) * 20, y: Math.floor(Math.random() * 20) * 20};
     } else { snake.pop(); }
     ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 400, 400);
