@@ -40,15 +40,13 @@ let loop;
 let uploadedGameContent = null;
 let editingGameId = null;
 
-// Warn user before closing tab or refreshing while a game is active
 window.addEventListener('beforeunload', (e) => {
-  if (isGameActive) {
-    e.preventDefault();
-    e.returnValue = '';
-  }
+  if (!isGameActive) return;
+  e.preventDefault();
+  e.returnValue = 'Leave game?';
+  return 'Leave game?';
 });
 
-// Prevent common in-page shortcuts (like Ctrl+S, Ctrl+P, Space scrolling) while playing
 window.addEventListener('keydown', (e) => {
   if (!isGameActive) return;
   if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'f', 'g', 'u'].includes(e.key.toLowerCase())) {
@@ -56,7 +54,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Release keyboard lock when exiting fullscreen
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && navigator.keyboard && navigator.keyboard.unlock) {
     navigator.keyboard.unlock();
@@ -110,20 +107,20 @@ window.toggleSection = function() {
 };
 
 window.toggleGameFullscreen = async function() {
-  const iframe = document.querySelector('.game-frame') || document.getElementById('stage');
-  if (!iframe) return;
-  if (!document.fullscreenElement) {
-    try {
-      await iframe.requestFullscreen();
-      // Lock browser shortcuts (like Ctrl+W) while in fullscreen on supported browsers
+  const target = document.querySelector('.game-frame') || document.getElementById('stage');
+  if (!target) return;
+
+  try {
+    if (!document.fullscreenElement) {
+      await target.requestFullscreen();
       if (navigator.keyboard && navigator.keyboard.lock) {
-        await navigator.keyboard.lock(['KeyW', 'KeyT', 'KeyN', 'Tab']);
+        await navigator.keyboard.lock(['KeyW', 'KeyT', 'KeyN']);
       }
-    } catch (err) {
-      console.warn("Fullscreen/Keyboard lock notice:", err.message);
+    } else if (document.exitFullscreen) {
+      await document.exitFullscreen();
     }
-  } else if (document.exitFullscreen) {
-    document.exitFullscreen();
+  } catch (err) {
+    console.warn("Fullscreen notice:", err.message);
   }
 };
 
