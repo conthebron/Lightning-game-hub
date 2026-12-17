@@ -311,3 +311,116 @@ window.cancelEdit = function() {
   document.getElementById('submit-game-btn').textContent = 'Add Game to Cloud';
   document.getElementById('cancel-edit-btn').style.display = 'none';
 };
+
+window.renderAll = renderAll;
+
+function renderAll() {
+  const state = window.appState || { games: [], categories: ['All'] };
+  const games = Array.isArray(state.games) ? state.games : [];
+
+  const searchVal = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+  const sortVal = document.getElementById('sort-select')?.value || 'default';
+
+  let filtered = games.filter((g) => {
+    if (!g || !g.title) return false;
+    const matchesSearch = !searchVal || g.title.toLowerCase().includes(searchVal);
+    const matchesCat =
+      !window.activeCategory ||
+      window.activeCategory === 'All' ||
+      (g.category || 'Arcade') === window.activeCategory;
+    return matchesSearch && matchesCat;
+  });
+
+  if (sortVal === 'az') {
+    filtered.sort((a, b) => a.title.localeCompare(b.title));
+  } else if (sortVal === 'za') {
+    filtered.sort((a, b) => b.title.localeCompare(a.title));
+  }
+
+  // Update count display
+  const countEl = document.getElementById('game-count') || document.getElementById('games-count');
+  if (countEl) countEl.textContent = `(${filtered.length})`;
+
+  // Render category dropdown/bar if present
+  const catSelect = document.getElementById('g-cat');
+  if (catSelect && Array.isArray(state.categories)) {
+    const prev = catSelect.value;
+    catSelect.innerHTML = '';
+    state.categories.filter(c => c !== 'All').forEach((cat) => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat;
+      catSelect.appendChild(opt);
+    });
+    if (prev) catSelect.value = prev;
+  }
+
+  // Render game grid
+  const grid = document.getElementById('game-grid') || document.getElementById('games-grid') || document.getElementById('stage');
+  if (grid) {
+    grid.innerHTML = '';
+    if (grid.id === 'game-grid') {
+      grid.style.display = window.sectionExpanded ? 'grid' : 'none';
+    }
+    for (const game of filtered) {
+      const card = document.createElement('div');
+      card.className = 'game-card';
+
+      const title = document.createElement('div');
+      title.className = 'game-title';
+      title.textContent = game.title;
+      card.appendChild(title);
+
+      if (window.currentUser) {
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = (e) => window.editGame(game.id, e);
+
+        const delBtn = document.createElement('button');
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = (e) => window.deleteGame(game.id, e);
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        card.appendChild(actions);
+      }
+
+      card.onclick = () => {
+        if (typeof window.launchGame === 'function') {
+          window.launchGame(game.id);
+        } else if (game.type === 'iframe' && game.data) {
+          window.open(game.data, '_blank');
+        }
+      };
+
+      grid.appendChild(card);
+    }
+  }
+
+  // Show/hide editor panel based on login state
+  const editorPanel = document.getElementById('editor-panel');
+  if (editorPanel) {
+    editorPanel.style.display = window.currentUser && window.editorPanelVisible ? 'block' : 'none';
+  }
+}
+
+window.deleteGame = async function(id, e) {
+  if (e) e.stopPropagation();
+  if (!confirm('Delete this game from cloud?')) return;
+  if (db) {
+    try {
+      await deleteDoc(doc(db, "games", id));
+    } catch (err) {
+      alert("⚠️ Delete Failed: " + err.message);
+      return;
+    }
+  }
+  window.appState.games = window.appState.games.filter(g => g.id !== id);
+  renderAll();
+};
+
+// Kick off cloud load immediately when the ES module runs
+loadCloudData();
