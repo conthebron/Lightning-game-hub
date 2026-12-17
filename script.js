@@ -96,7 +96,8 @@ async function loadCloudData() {
     });
 
     // Migrate any old games from hub/config into individual documents automatically
-    if (cloudGames.length === 0 && legacyGames.length > 0) {
+    // (only when signed in so logged-out visitors don't trigger a blocked write)
+    if (cloudGames.length === 0 && legacyGames.length > 0 && auth?.currentUser) {
       for (const g of legacyGames) {
         await setDoc(doc(db, "games", g.id), g);
         cloudGames.push(g);
@@ -108,9 +109,13 @@ async function loadCloudData() {
         categories: window.appState.categories
       });
     } else if (cloudGames.length === 0) {
-      for (const g of defaultBuiltins) {
-        await setDoc(doc(db, "games", g.id), g);
-        cloudGames.push(g);
+      if (auth?.currentUser) {
+        for (const g of defaultBuiltins) {
+          await setDoc(doc(db, "games", g.id), g);
+          cloudGames.push(g);
+        }
+      } else {
+        cloudGames = [...defaultBuiltins];
       }
     }
 
