@@ -363,5 +363,13 @@ window.launchGame = function(id) {
     const btn = document.createElement('button');
     btn.textContent = 'CLICK!';
     btn.onclick = () => {
-      if (timeLeft <= 0) return;
-      clicks
+   if (timeLeft <= 0) return;
+   clicks++;
+   info.textContent = `Time: ${timeLeft}s | Clicks: ${clicks}`;
+ };
+ stage.append(info, btn);
+ loop = setInterval(() => {
+   timeLeft--;
+   info.textContent = `Time: ${timeLeft}s | Clicks: ${clicks}`;
+   if (timeLeft <= 0) clearInterval(loop);
+ }, 1000);
