@@ -1,5 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+const auth = getAuth(app);
 
 const firebaseConfig = {
   apiKey: "AIzaSyCh5dQVc4a9FcJ_Hax38Xz1OnhW1Jt-25g",
