@@ -299,4 +299,15 @@ window.editGame = function(id, e) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
-window.cancelEdit = function
+window.cancelEdit = function() {
+  editingGameId = null;
+  document.getElementById('g-title').value = '';
+  document.getElementById('g-thumb').value = '';
+  document.getElementById('g-desc').value = '';
+  document.getElementById('g-code').value = '';
+  document.getElementById('g-url').value = '';
+  document.getElementById('file-status').textContent = '';
+  uploadedGameContent = null;
+  document.getElementById('submit-game-btn').textContent = 'Add Game to Cloud';
+  document.getElementById('cancel-edit-btn').style.display = 'none';
+};
